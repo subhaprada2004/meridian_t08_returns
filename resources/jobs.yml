@@ -1,0 +1,99 @@
+resources:
+  jobs:
+    meridian_job:
+      name: ${var.catalog}_job
+      description: "Meridian Returns end to end: governance, landing, pipeline, metric views, tags, visual data prep, quality gate"
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: ${var.schedule_cron}
+        timezone_id: Asia/Kolkata
+        pause_status: ${var.schedule_pause_status}
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema_prefix
+          default: ${var.schema_prefix}
+        - name: trainee
+          default: ${var.trainee}
+        - name: source_schema
+          default: ${var.source_schema}
+        # "auto" picks the next batch that has not been landed; or give 1 to 6
+        - name: batch_number
+          default: auto
+        - name: rows_per_batch
+          default: ${var.rows_per_batch}
+        - name: returner_threshold
+          default: ${var.returner_threshold}
+        - name: top_n
+          default: "5"
+        # Quality gate limit. Run once with 0 to make the gate fail on purpose.
+        - name: max_orphan_pct
+          default: "5"
+
+      # At most three tasks run at the same time, inside the Free Edition limit of five
+      tasks:
+        - task_key: governance_setup
+          notebook_task:
+            notebook_path: ../src/notebooks/01_governance_setup.py
+
+        - task_key: land_files
+          depends_on:
+            - task_key: governance_setup
+          notebook_task:
+            notebook_path: ../src/notebooks/02_landing_simulator.py
+
+        - task_key: medallion_pipeline
+          depends_on:
+            - task_key: land_files
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.meridian_pipeline.id}
+
+        - task_key: metric_views
+          depends_on:
+            - task_key: medallion_pipeline
+          notebook_task:
+            notebook_path: ../src/notebooks/03_metric_views.py
+
+        - task_key: apply_tags
+          depends_on:
+            - task_key: medallion_pipeline
+          notebook_task:
+            notebook_path: ../src/notebooks/04_apply_tags.py
+
+        - task_key: visual_data_prep
+          depends_on:
+            - task_key: medallion_pipeline
+          notebook_task:
+            notebook_path: ${var.vdp_notebook}
+
+        - task_key: quality_gate
+          depends_on:
+            - task_key: metric_views
+            - task_key: apply_tags
+            - task_key: visual_data_prep
+          notebook_task:
+            notebook_path: ../src/notebooks/05_quality_gate.py
+            base_parameters:
+              job_run_id: "{{job.run_id}}"
+
+    # Kept apart from the main job on purpose. If it were a last task that always
+    # runs, a failed quality gate would be reported as "succeeded with failures"
+    # and the failure email would not be sent.
+    ops_refresh_job:
+      name: ${var.catalog}_ops_refresh_job
+      description: Copies job and task run history into the ops schema and records which system tables are readable
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema_prefix
+          default: ${var.schema_prefix}
+      tasks:
+        - task_key: collect_run_history
+          notebook_task:
+            notebook_path: ../src/notebooks/06_collect_run_history.py
+            base_parameters:
+              main_job_id: ${resources.jobs.meridian_job.id}

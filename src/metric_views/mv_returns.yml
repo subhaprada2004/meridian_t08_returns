@@ -1,0 +1,79 @@
+version: 1.1
+comment: Return KPIs of the Meridian Returns unit. One row in the source is one returned item on one ticket.
+source: {gold}.fct_returns
+
+joins:
+  - name: item
+    source: {gold}.dim_item
+    'on': source.item_key = item.item_key
+  - name: store
+    source: {gold}.dim_store
+    'on': source.store_key = store.store_key
+
+dimensions:
+  - name: return_date
+    expr: source.return_date
+    comment: Date of the return
+    display_name: Return date
+  - name: return_month
+    expr: source.return_month
+    comment: First day of the return month
+    display_name: Return month
+  - name: return_year
+    expr: year(source.return_date)
+    comment: Calendar year of the return
+    display_name: Return year
+  - name: store_state
+    expr: source.store_state
+    comment: State of the store. Readers see only the states they are entitled to.
+    display_name: Store state
+    synonyms: ['state', 'region']
+  - name: store_label
+    expr: store.store_label
+    comment: Store name and key
+    display_name: Store
+  - name: item_category
+    expr: item.item_category
+    comment: Category of the returned item
+    display_name: Item category
+    synonyms: ['category', 'product category', 'department']
+  - name: reason_description
+    expr: source.reason_description
+    comment: Reason wording that was valid on the day of the return
+    display_name: Return reason
+    synonyms: ['reason', 'why returned']
+  - name: is_orphan_return
+    expr: source.is_orphan_return
+    comment: True when no sale matches the return
+    display_name: Orphan return
+
+measures:
+  - name: return_value
+    expr: SUM(source.return_amount)
+    comment: Value of goods returned, before tax, USD
+    display_name: Return value
+    synonyms: ['returns value', 'returned amount']
+  - name: net_loss
+    expr: SUM(source.net_loss)
+    comment: Loss to the business from returns (tax, fee and shipping absorbed), USD
+    display_name: Net loss
+    synonyms: ['loss']
+  - name: return_count
+    expr: COUNT(1)
+    comment: Number of return lines. Rank reasons by this measure to get the top reasons.
+    display_name: Return count
+    synonyms: ['number of returns', 'returns']
+  - name: net_loss_rate
+    expr: SUM(source.net_loss) / NULLIF(SUM(source.return_amount), 0)
+    comment: Net loss divided by return value. A ratio of sums, so it is right at every level.
+    display_name: Net loss rate
+    synonyms: ['loss rate']
+  - name: returns_per_store
+    expr: COUNT(1) FILTER (WHERE source.store_key <> -1) / NULLIF(COUNT(DISTINCT source.store_key) FILTER (WHERE source.store_key <> -1), 0)
+    comment: Return lines per store that had returns. Returns with no store recorded are left out.
+    display_name: Returns per store
+  - name: high_frequency_returners
+    expr: COUNT(DISTINCT source.customer_token) FILTER (WHERE source.is_high_frequency_returner)
+    comment: Customers whose return trips over all states are above the threshold. Counted by pseudonym.
+    display_name: High-frequency returners
+    synonyms: ['frequent returners', 'serial returners', 'risky customers']

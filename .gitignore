@@ -1,0 +1,9 @@
+.databricks/
+.venv/
+__pycache__/
+*.pyc
+.env
+*.token
+.databrickscfg
+# Power BI local cache
+.pbi/

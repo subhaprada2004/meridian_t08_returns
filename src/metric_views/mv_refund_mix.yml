@@ -1,0 +1,36 @@
+version: 1.1
+comment: Refund mix by tender, from monthly totals per state. Reveals no individual refund.
+source: {gold}.fct_refund_mix_monthly
+
+dimensions:
+  - name: return_month
+    expr: return_month
+    comment: First day of the return month
+    display_name: Return month
+  - name: return_year
+    expr: year(return_month)
+    comment: Calendar year of the return
+    display_name: Return year
+  - name: store_state
+    expr: store_state
+    comment: State of the store. Readers see only the states they are entitled to.
+    display_name: Store state
+
+measures:
+  - name: total_refunded
+    expr: SUM(cash_refund_total + charge_reversal_total + store_credit_total)
+    comment: Everything given back to customers, in any tender, USD
+    display_name: Total refunded
+  - name: cash_refund_share
+    expr: SUM(cash_refund_total) / NULLIF(SUM(cash_refund_total + charge_reversal_total + store_credit_total), 0)
+    comment: Part of the refunds paid in cash
+    display_name: Cash refund share
+    synonyms: ['refund mix', 'cash share']
+  - name: charge_reversal_share
+    expr: SUM(charge_reversal_total) / NULLIF(SUM(cash_refund_total + charge_reversal_total + store_credit_total), 0)
+    comment: Part of the refunds made by reversing a card charge
+    display_name: Charge reversal share
+  - name: store_credit_share
+    expr: SUM(store_credit_total) / NULLIF(SUM(cash_refund_total + charge_reversal_total + store_credit_total), 0)
+    comment: Part of the refunds given as store credit
+    display_name: Store credit share

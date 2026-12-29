@@ -1,0 +1,79 @@
+# Project Meridian, Package 08: Meridian Returns
+# One command deploys the project:  databricks bundle deploy -t dev
+#
+# If your trainee number is not 08, change it in the four places marked TRAINEE.
+
+bundle:
+  name: meridian_t08                    # TRAINEE (1 of 4)
+
+include:
+  - resources/*.yml
+  # Uncomment these two lines when MANUAL_STEPS.md says so. Both read tables that
+  # exist only after the first successful job run in a target.
+  # - after_first_run/alert.yml
+  # - after_first_run/genie_agent.yml
+
+variables:
+  trainee:
+    description: Two-digit trainee number. Drives the group names tNN_admins, tNN_pii_readers, tNN_analysts.
+    default: "08"                       # TRAINEE (2 of 4)
+  catalog:
+    description: Unity Catalog catalog for this target. Create it by hand first (sql/01_setup.sql).
+  schema_prefix:
+    description: >-
+      Leave empty normally. Only if CREATE CATALOG is not allowed, set catalog to
+      workspace and this to t08_ so that schemas become workspace.t08_bronze and so on.
+    default: ""
+  source_schema:
+    description: Read-only source data.
+    default: samples.tpcds_sf1
+  warehouse_id:
+    description: The one SQL warehouse in the workspace, looked up by name.
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  rows_per_batch:
+    description: Upper limit on genuine returns landed per batch.
+    default: "5000"
+  returner_threshold:
+    description: A customer is a high-frequency returner when their return trips are ABOVE this number.
+    default: "3"
+  vdp_notebook:
+    description: >-
+      File run by the visual_data_prep task. Starts as a code stand-in so the first
+      run works. The prod target below switches it to the Lakeflow Designer file.
+    default: ../src/vdp/top_return_reasons_standin.py
+  schedule_cron:
+    description: Quartz cron expression for the main job (India time).
+    default: "0 40 6 * * ?"
+  schedule_pause_status:
+    description: PAUSED or UNPAUSED. Dev is always paused; prod is active unless you override it.
+    default: PAUSED
+
+targets:
+  # Development target: schedule deployed paused, separate catalog.
+  # "mode: development" is deliberately not used because it would rename every
+  # schema to dev_<user>_bronze and so on, which breaks the naming convention.
+  # The presets below give the parts of development mode that are wanted.
+  dev:
+    default: true
+    presets:
+      trigger_pause_status: PAUSED
+      pipelines_development: true
+      tags:
+        environment: dev
+    variables:
+      catalog: meridian_t08_dev         # TRAINEE (3 of 4)
+
+  # Production target: the official catalog name from the brief.
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    presets:
+      tags:
+        environment: prod
+    variables:
+      catalog: meridian_t08             # TRAINEE (4 of 4)
+      schedule_pause_status: UNPAUSED
+      # Uncomment after building the canvas and saving its file in src/vdp (step 7)
+      # vdp_notebook: ../src/vdp/top_return_reasons.designer.ipynb

@@ -1,0 +1,18 @@
+resources:
+  dashboards:
+    business_kpis:
+      display_name: Meridian Returns - Business KPIs (${var.catalog})
+      file_path: ../src/dashboards/business_kpis.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${resources.schemas.gold.name}
+      # false = every viewer runs the queries as themselves, so row filters and
+      # column masks still apply. Never change this to true.
+      embed_credentials: false
+    operations:
+      display_name: Meridian Returns - Operations (${var.catalog})
+      file_path: ../src/dashboards/operations.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${resources.schemas.ops.name}
+      embed_credentials: false

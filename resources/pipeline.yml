@@ -1,0 +1,28 @@
+resources:
+  pipelines:
+    meridian_pipeline:
+      name: ${var.catalog}_pipeline
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.silver.name}
+      root_path: ../src/pipeline
+      libraries:
+        - glob:
+            include: ../src/pipeline/**
+      # Values the SQL files read as ${name}
+      configuration:
+        catalog: ${var.catalog}
+        bronze: ${resources.schemas.bronze.name}
+        silver: ${resources.schemas.silver.name}
+        gold: ${resources.schemas.gold.name}
+        gov: ${resources.schemas.gov.name}
+        ops: ${resources.schemas.ops.name}
+        landing_path: /Volumes/${var.catalog}/${resources.schemas.landing.name}/${resources.volumes.raw_files.name}
+        returner_threshold: ${var.returner_threshold}
+      # Publishes the event log as a normal table for the operations dashboard
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${resources.schemas.ops.name}
+        name: pipeline_event_log

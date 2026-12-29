@@ -1,0 +1,1898 @@
+{
+  "datasets": [
+    {
+      "name": "kpis",
+      "displayName": "KPIs",
+      "queryLines": [
+        "SELECT MEASURE(return_value) AS return_value,\n",
+        "  MEASURE(net_loss) AS net_loss,\n",
+        "  MEASURE(net_loss_rate) AS net_loss_rate,\n",
+        "  MEASURE(returns_per_store) AS returns_per_store,\n",
+        "  MEASURE(high_frequency_returners) AS high_frequency_returners\n",
+        "FROM mv_returns\n",
+        "WHERE (:p_state = 'All' OR store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(return_year AS STRING) = :p_year)\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Store state",
+          "keyword": "p_state",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Return year",
+          "keyword": "p_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refund_mix",
+      "displayName": "Refund mix",
+      "queryLines": [
+        "WITH shares AS (\n",
+        "  SELECT MEASURE(cash_refund_share) AS cash, MEASURE(charge_reversal_share) AS charge, MEASURE(store_credit_share) AS credit\n",
+        "  FROM mv_refund_mix\n",
+        "  WHERE (:p_state = 'All' OR store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(return_year AS STRING) = :p_year)\n",
+        ")\n",
+        "SELECT 'Cash' AS tender, cash AS share FROM shares\n",
+        "UNION ALL SELECT 'Card reversal', charge FROM shares\n",
+        "UNION ALL SELECT 'Store credit', credit FROM shares\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Store state",
+          "keyword": "p_state",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Return year",
+          "keyword": "p_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "trend",
+      "displayName": "Monthly trend",
+      "queryLines": [
+        "SELECT return_month, item_category,\n",
+        "  MEASURE(return_value) AS return_value, MEASURE(net_loss) AS net_loss\n",
+        "FROM mv_returns\n",
+        "WHERE (:p_state = 'All' OR store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(return_year AS STRING) = :p_year)\n",
+        "GROUP BY return_month, item_category\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Store state",
+          "keyword": "p_state",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Return year",
+          "keyword": "p_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "by_state",
+      "displayName": "By state",
+      "queryLines": [
+        "SELECT store_state,\n",
+        "  MEASURE(return_value) AS return_value, MEASURE(net_loss_rate) AS net_loss_rate\n",
+        "FROM mv_returns\n",
+        "WHERE (:p_state = 'All' OR store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(return_year AS STRING) = :p_year)\n",
+        "GROUP BY store_state\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Store state",
+          "keyword": "p_state",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Return year",
+          "keyword": "p_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasons",
+      "displayName": "Reasons",
+      "queryLines": [
+        "SELECT item_category, reason_description, MEASURE(return_count) AS return_count\n",
+        "FROM mv_returns\n",
+        "WHERE (:p_state = 'All' OR store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(return_year AS STRING) = :p_year)\n",
+        "  AND reason_description IN (\n",
+        "    SELECT reason_description FROM (\n",
+        "      SELECT reason_description, MEASURE(return_count) AS n FROM mv_returns\n",
+        "      WHERE (:p_state = 'All' OR store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(return_year AS STRING) = :p_year) AND reason_description <> 'No reason given'\n",
+        "      GROUP BY reason_description ORDER BY n DESC LIMIT 10))\n",
+        "GROUP BY item_category, reason_description\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Store state",
+          "keyword": "p_state",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Return year",
+          "keyword": "p_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "orphans",
+      "displayName": "Orphan returns",
+      "queryLines": [
+        "SELECT return_year, MEASURE(return_count) AS orphan_returns, MEASURE(return_value) AS orphan_value\n",
+        "FROM mv_returns\n",
+        "WHERE is_orphan_return AND (:p_state = 'All' OR store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(return_year AS STRING) = :p_year)\n",
+        "GROUP BY return_year\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Store state",
+          "keyword": "p_state",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Return year",
+          "keyword": "p_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "detail",
+      "displayName": "Return detail",
+      "queryLines": [
+        "SELECT f.return_date, f.store_state, i.item_category, f.reason_description, f.customer_token,\n",
+        "  f.sr_customer_sk, f.return_amount, f.net_loss, f.sr_refunded_cash, f.is_orphan_return, f.is_high_frequency_returner\n",
+        "FROM fct_returns f\n",
+        "JOIN dim_item i ON f.item_key = i.item_key\n",
+        "WHERE (:p_state = 'All' OR f.store_state = :p_state)\n",
+        "  AND (:p_year = 'All' OR CAST(year(f.return_date) AS STRING) = :p_year)\n",
+        "ORDER BY f.net_loss DESC\n",
+        "LIMIT 1000\n"
+      ],
+      "parameters": [
+        {
+          "displayName": "Store state",
+          "keyword": "p_state",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "Return year",
+          "keyword": "p_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "All"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "state_options",
+      "displayName": "State options",
+      "queryLines": [
+        "SELECT 'All' AS store_state UNION SELECT DISTINCT store_state FROM dim_store ORDER BY 1\n"
+      ]
+    },
+    {
+      "name": "year_options",
+      "displayName": "Year options",
+      "queryLines": [
+        "SELECT 'All' AS return_year UNION SELECT DISTINCT CAST(year(return_date) AS STRING) FROM fct_returns ORDER BY 1\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "kpi_page",
+      "displayName": "Business KPIs",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Meridian Returns: business KPIs\n",
+                "You see only the store states you are entitled to. Customer identity and cash refunds are masked unless you are a PII reader.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_p_state",
+            "queries": [
+              {
+                "name": "options_state_options_store_state",
+                "query": {
+                  "datasetName": "state_options",
+                  "fields": [
+                    {
+                      "name": "store_state",
+                      "expression": "`store_state`"
+                    },
+                    {
+                      "name": "store_state_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_kpis_p_state",
+                "query": {
+                  "datasetName": "kpis",
+                  "parameters": [
+                    {
+                      "name": "p_state",
+                      "keyword": "p_state"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_refund_mix_p_state",
+                "query": {
+                  "datasetName": "refund_mix",
+                  "parameters": [
+                    {
+                      "name": "p_state",
+                      "keyword": "p_state"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_trend_p_state",
+                "query": {
+                  "datasetName": "trend",
+                  "parameters": [
+                    {
+                      "name": "p_state",
+                      "keyword": "p_state"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_by_state_p_state",
+                "query": {
+                  "datasetName": "by_state",
+                  "parameters": [
+                    {
+                      "name": "p_state",
+                      "keyword": "p_state"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_reasons_p_state",
+                "query": {
+                  "datasetName": "reasons",
+                  "parameters": [
+                    {
+                      "name": "p_state",
+                      "keyword": "p_state"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_orphans_p_state",
+                "query": {
+                  "datasetName": "orphans",
+                  "parameters": [
+                    {
+                      "name": "p_state",
+                      "keyword": "p_state"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_detail_p_state",
+                "query": {
+                  "datasetName": "detail",
+                  "parameters": [
+                    {
+                      "name": "p_state",
+                      "keyword": "p_state"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "store_state",
+                    "displayName": "Store state",
+                    "queryName": "options_state_options_store_state"
+                  },
+                  {
+                    "parameterName": "p_state",
+                    "queryName": "parameter_kpis_p_state"
+                  },
+                  {
+                    "parameterName": "p_state",
+                    "queryName": "parameter_refund_mix_p_state"
+                  },
+                  {
+                    "parameterName": "p_state",
+                    "queryName": "parameter_trend_p_state"
+                  },
+                  {
+                    "parameterName": "p_state",
+                    "queryName": "parameter_by_state_p_state"
+                  },
+                  {
+                    "parameterName": "p_state",
+                    "queryName": "parameter_reasons_p_state"
+                  },
+                  {
+                    "parameterName": "p_state",
+                    "queryName": "parameter_orphans_p_state"
+                  },
+                  {
+                    "parameterName": "p_state",
+                    "queryName": "parameter_detail_p_state"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Store state"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "All"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_p_year",
+            "queries": [
+              {
+                "name": "options_year_options_return_year",
+                "query": {
+                  "datasetName": "year_options",
+                  "fields": [
+                    {
+                      "name": "return_year",
+                      "expression": "`return_year`"
+                    },
+                    {
+                      "name": "return_year_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_kpis_p_year",
+                "query": {
+                  "datasetName": "kpis",
+                  "parameters": [
+                    {
+                      "name": "p_year",
+                      "keyword": "p_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_refund_mix_p_year",
+                "query": {
+                  "datasetName": "refund_mix",
+                  "parameters": [
+                    {
+                      "name": "p_year",
+                      "keyword": "p_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_trend_p_year",
+                "query": {
+                  "datasetName": "trend",
+                  "parameters": [
+                    {
+                      "name": "p_year",
+                      "keyword": "p_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_by_state_p_year",
+                "query": {
+                  "datasetName": "by_state",
+                  "parameters": [
+                    {
+                      "name": "p_year",
+                      "keyword": "p_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_reasons_p_year",
+                "query": {
+                  "datasetName": "reasons",
+                  "parameters": [
+                    {
+                      "name": "p_year",
+                      "keyword": "p_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_orphans_p_year",
+                "query": {
+                  "datasetName": "orphans",
+                  "parameters": [
+                    {
+                      "name": "p_year",
+                      "keyword": "p_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_detail_p_year",
+                "query": {
+                  "datasetName": "detail",
+                  "parameters": [
+                    {
+                      "name": "p_year",
+                      "keyword": "p_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "return_year",
+                    "displayName": "Return year",
+                    "queryName": "options_year_options_return_year"
+                  },
+                  {
+                    "parameterName": "p_year",
+                    "queryName": "parameter_kpis_p_year"
+                  },
+                  {
+                    "parameterName": "p_year",
+                    "queryName": "parameter_refund_mix_p_year"
+                  },
+                  {
+                    "parameterName": "p_year",
+                    "queryName": "parameter_trend_p_year"
+                  },
+                  {
+                    "parameterName": "p_year",
+                    "queryName": "parameter_by_state_p_year"
+                  },
+                  {
+                    "parameterName": "p_year",
+                    "queryName": "parameter_reasons_p_year"
+                  },
+                  {
+                    "parameterName": "p_year",
+                    "queryName": "parameter_orphans_p_year"
+                  },
+                  {
+                    "parameterName": "p_year",
+                    "queryName": "parameter_detail_p_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Return year"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "All"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_item_category",
+            "queries": [
+              {
+                "name": "field_trend_item_category",
+                "query": {
+                  "datasetName": "trend",
+                  "fields": [
+                    {
+                      "name": "item_category",
+                      "expression": "`item_category`"
+                    },
+                    {
+                      "name": "item_category_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "field_reasons_item_category",
+                "query": {
+                  "datasetName": "reasons",
+                  "fields": [
+                    {
+                      "name": "item_category",
+                      "expression": "`item_category`"
+                    },
+                    {
+                      "name": "item_category_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "field_detail_item_category",
+                "query": {
+                  "datasetName": "detail",
+                  "fields": [
+                    {
+                      "name": "item_category",
+                      "expression": "`item_category`"
+                    },
+                    {
+                      "name": "item_category_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "item_category",
+                    "displayName": "Item category (trend, reasons and detail only)",
+                    "queryName": "field_trend_item_category"
+                  },
+                  {
+                    "fieldName": "item_category",
+                    "displayName": "Item category (trend, reasons and detail only)",
+                    "queryName": "field_reasons_item_category"
+                  },
+                  {
+                    "fieldName": "item_category",
+                    "displayName": "Item category (trend, reasons and detail only)",
+                    "queryName": "field_detail_item_category"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Item category (trend, reasons and detail only)"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "3b6a5689",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "return_value",
+                      "expression": "`return_value`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "return_value",
+                  "displayName": "Return value",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Return value"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "1a7e92ba",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "net_loss",
+                      "expression": "`net_loss`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "net_loss",
+                  "displayName": "Net loss",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Net loss"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 4,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bf7a3d3d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "net_loss_rate",
+                      "expression": "`net_loss_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "net_loss_rate",
+                  "displayName": "Net loss rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Net loss rate"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c8a0e58d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "returns_per_store",
+                      "expression": "`returns_per_store`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "returns_per_store",
+                  "displayName": "Returns per store",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Returns per store"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "4e8e9056",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "high_frequency_returners",
+                      "expression": "`high_frequency_returners`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "high_frequency_returners",
+                  "displayName": "High-frequency returners",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "High-frequency returners"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 7,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c5c75fbb",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "trend",
+                  "fields": [
+                    {
+                      "name": "return_month",
+                      "expression": "`return_month`"
+                    },
+                    {
+                      "name": "sum(return_value)",
+                      "expression": "SUM(`return_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "return_month",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "axis": {
+                    "title": "Month"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(return_value)",
+                  "displayName": "Return value",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Return value"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": false
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Return value by month"
+              },
+              "mark": {
+                "colors": [
+                  "#2a78d6"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bad45cd7",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "by_state",
+                  "fields": [
+                    {
+                      "name": "store_state",
+                      "expression": "`store_state`"
+                    },
+                    {
+                      "name": "sum(return_value)",
+                      "expression": "SUM(`return_value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "store_state",
+                  "displayName": "Store state",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  },
+                  "axis": {
+                    "title": "Store state"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(return_value)",
+                  "displayName": "Return value",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Return value"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Return value by store state"
+              },
+              "mark": {
+                "colors": [
+                  "#2a78d6"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "b0aac9f0",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "refund_mix",
+                  "fields": [
+                    {
+                      "name": "tender",
+                      "expression": "`tender`"
+                    },
+                    {
+                      "name": "sum(share)",
+                      "expression": "SUM(`share`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "tender",
+                  "displayName": "Tender",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  },
+                  "axis": {
+                    "title": "Tender"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(share)",
+                  "displayName": "Share of refunds",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Share of refunds"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Refund mix"
+              },
+              "mark": {
+                "colors": [
+                  "#2a78d6"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 16,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bc77ab97",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reasons",
+                  "fields": [
+                    {
+                      "name": "reason_description",
+                      "expression": "`reason_description`"
+                    },
+                    {
+                      "name": "sum(return_count)",
+                      "expression": "SUM(`return_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(return_count)",
+                  "displayName": "Returns",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Returns"
+                  }
+                },
+                "y": {
+                  "fieldName": "reason_description",
+                  "displayName": "Reason, as worded on the day of the return",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "axis": {
+                    "title": "Reason, as worded on the day of the return"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 return reasons"
+              },
+              "mark": {
+                "colors": [
+                  "#2a78d6"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 3,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "b693600b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "orphans",
+                  "fields": [
+                    {
+                      "name": "return_year",
+                      "expression": "`return_year`"
+                    },
+                    {
+                      "name": "orphan_returns",
+                      "expression": "`orphan_returns`"
+                    },
+                    {
+                      "name": "orphan_value",
+                      "expression": "`orphan_value`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "return_year",
+                    "displayName": "Year",
+                    "title": "Year",
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100000,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "numberFormat": "0,0"
+                  },
+                  {
+                    "fieldName": "orphan_returns",
+                    "displayName": "Orphan returns",
+                    "title": "Orphan returns",
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100001,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "numberFormat": "0,0"
+                  },
+                  {
+                    "fieldName": "orphan_value",
+                    "displayName": "Orphan value (USD)",
+                    "title": "Orphan value (USD)",
+                    "type": "float",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100002,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "numberFormat": "0,0.00"
+                  }
+                ]
+              },
+              "allowHTMLByDefault": false,
+              "condensed": true,
+              "withRowNumber": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "invisibleColumns": [],
+              "frame": {
+                "showTitle": true,
+                "title": "Orphan returns: no matching sale"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 22,
+            "width": 3,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "2622873e",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "detail",
+                  "fields": [
+                    {
+                      "name": "return_date",
+                      "expression": "`return_date`"
+                    },
+                    {
+                      "name": "store_state",
+                      "expression": "`store_state`"
+                    },
+                    {
+                      "name": "item_category",
+                      "expression": "`item_category`"
+                    },
+                    {
+                      "name": "reason_description",
+                      "expression": "`reason_description`"
+                    },
+                    {
+                      "name": "customer_token",
+                      "expression": "`customer_token`"
+                    },
+                    {
+                      "name": "sr_customer_sk",
+                      "expression": "`sr_customer_sk`"
+                    },
+                    {
+                      "name": "return_amount",
+                      "expression": "`return_amount`"
+                    },
+                    {
+                      "name": "net_loss",
+                      "expression": "`net_loss`"
+                    },
+                    {
+                      "name": "sr_refunded_cash",
+                      "expression": "`sr_refunded_cash`"
+                    },
+                    {
+                      "name": "is_orphan_return",
+                      "expression": "`is_orphan_return`"
+                    },
+                    {
+                      "name": "is_high_frequency_returner",
+                      "expression": "`is_high_frequency_returner`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "return_date",
+                    "displayName": "Return date",
+                    "title": "Return date",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100000,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": true,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  },
+                  {
+                    "fieldName": "store_state",
+                    "displayName": "State",
+                    "title": "State",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": true,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  },
+                  {
+                    "fieldName": "item_category",
+                    "displayName": "Category",
+                    "title": "Category",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": true,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  },
+                  {
+                    "fieldName": "reason_description",
+                    "displayName": "Reason",
+                    "title": "Reason",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": true,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  },
+                  {
+                    "fieldName": "customer_token",
+                    "displayName": "Customer token",
+                    "title": "Customer token",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100004,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": true,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  },
+                  {
+                    "fieldName": "sr_customer_sk",
+                    "displayName": "Customer key",
+                    "title": "Customer key",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100005,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": true,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  },
+                  {
+                    "fieldName": "return_amount",
+                    "displayName": "Return value",
+                    "title": "Return value",
+                    "type": "float",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100006,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "numberFormat": "0,0.00"
+                  },
+                  {
+                    "fieldName": "net_loss",
+                    "displayName": "Net loss",
+                    "title": "Net loss",
+                    "type": "float",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100007,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "numberFormat": "0,0.00"
+                  },
+                  {
+                    "fieldName": "sr_refunded_cash",
+                    "displayName": "Cash refund",
+                    "title": "Cash refund",
+                    "type": "float",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100008,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "numberFormat": "0,0.00"
+                  },
+                  {
+                    "fieldName": "is_orphan_return",
+                    "displayName": "Orphan",
+                    "title": "Orphan",
+                    "type": "boolean",
+                    "displayAs": "boolean",
+                    "visible": true,
+                    "order": 100009,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  },
+                  {
+                    "fieldName": "is_high_frequency_returner",
+                    "displayName": "High frequency",
+                    "title": "High frequency",
+                    "type": "boolean",
+                    "displayAs": "boolean",
+                    "visible": true,
+                    "order": 100010,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false
+                  }
+                ]
+              },
+              "allowHTMLByDefault": false,
+              "condensed": true,
+              "withRowNumber": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "invisibleColumns": [],
+              "frame": {
+                "showTitle": true,
+                "title": "Largest losses, up to 1,000 rows"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 30,
+            "width": 6,
+            "height": 9
+          }
+        },
+        {
+          "widget": {
+            "name": "definitions",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## KPI definitions\n",
+                "**Return value**: value of goods returned, before tax. **Net loss**: tax, fee and shipping the business absorbed on returns.\n",
+                "**Net loss rate**: net loss divided by return value, as a ratio of sums. **Returns per store**: return lines per store that had returns.\n",
+                "**High-frequency returners**: customers whose return trips, over all states, are above the threshold set for the pipeline (3). A trip is one ticket.\n",
+                "**Refund mix**: share of refunds paid as cash, card reversal and store credit.\n",
+                "**Orphan return**: a return with no matching sale line. Definitions live in the metric views mv_returns and mv_refund_mix.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 39,
+            "width": 6,
+            "height": 4
+          }
+        }
+      ]
+    }
+  ]
+}

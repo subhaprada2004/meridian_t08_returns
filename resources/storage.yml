@@ -1,0 +1,38 @@
+# The bundle creates and owns the six schemas and the landing volume.
+# Only the catalog is created by hand. Reason: a schema that belongs to the
+# bundle is deployed, compared and removed with the rest of the project, and the
+# pipeline and job can refer to it, so the deployment order is always right.
+resources:
+  schemas:
+    landing:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}landing
+      comment: Raw file drops
+    bronze:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}bronze
+      comment: Append-only raw tables
+    silver:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}silver
+      comment: Validated, conformed tables
+    gold:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}gold
+      comment: Business-ready models and metric views
+    gov:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}gov
+      comment: Security functions and entitlement tables
+    ops:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}ops
+      comment: Data quality results and monitoring
+
+  volumes:
+    raw_files:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      name: raw_files
+      volume_type: MANAGED
+      comment: Landing zone for batch file drops

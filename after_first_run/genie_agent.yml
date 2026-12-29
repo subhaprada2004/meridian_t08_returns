@@ -1,0 +1,131 @@
+# Genie Agent as code: data sources, instructions, example SQL and benchmarks.
+# Include it in databricks.yml only after the first successful job run,
+# because the Gold tables and metric views must already exist.
+resources:
+  genie_agents:
+    meridian_returns_agent:
+      display_name: Meridian Returns (${bundle.target})
+      description: Ask about store returns, losses, reasons, refund mix and frequent returners.
+      warehouse_id: ${var.warehouse_id}
+      definition:
+        config:
+          sample_questions:
+          - id: 4b4d437fcc18d0521fbaaab998995ff3
+            question: Which reasons cause the most returns?
+          - id: 66689354753be1c9b88d520e79b740e0
+            question: Which state loses the most on returns?
+          - id: 6dc6d5a1b115aa9bc81316a70669b05c
+            question: What was the return value by month?
+          - id: e9c3582a6822e4b56e229052d144e9cf
+            question: How many high-frequency returners are there?
+        resources:
+          tables:
+          - identifier: ${var.catalog}.${resources.schemas.gold.name}.dim_reason
+            description: History of return reason wording, one row per version.
+          - identifier: ${var.catalog}.${resources.schemas.gold.name}.dim_store
+            description: Stores and their states.
+          - identifier: ${var.catalog}.${resources.schemas.gold.name}.fct_returner_risk
+            description: One row per customer and state. Customers appear as pseudonyms.
+          - identifier: ${var.catalog}.${resources.schemas.gold.name}.mv_refund_mix
+            description: Refund mix (cash, card reversal, store credit) by month and state.
+          - identifier: ${var.catalog}.${resources.schemas.gold.name}.mv_returns
+            description: Governed KPIs for returns. Use this first for any KPI question. Read measures with MEASURE().
+        instructions:
+          text_instruction:
+            id: beff0e2cd0a68f8716311efa941ca393
+            content: |-
+              Meridian Returns looks at store returns, the loss they cause and signs of returns abuse. Amounts are in USD.
+
+              KPI meanings
+              - Always take KPIs from mv_returns or mv_refund_mix with MEASURE(). Never write your own formula for them.
+              - Return value is the value of goods returned before tax. Net loss is the tax, fee and shipping the business absorbed.
+              - Net loss rate is net loss divided by return value.
+              - "Returns" or "number of returns" means return_count, which counts returned items, not customers.
+              - Refund mix means the cash, card reversal and store credit shares.
+              - A high-frequency returner has more return trips than the threshold. One trip is one ticket.
+              - An orphan return has no matching sale (is_orphan_return is true). Do not call it fraud. It is a signal to look into.
+
+              Codes
+              - store_state ?? and store_key -1 mean the store was not recorded. customer_token UNKNOWN means no customer was recorded.
+              - 'No reason given' is a missing value. Leave it out when ranking reasons and mention that you did.
+              - Reason wording changes over time. reason_description is the wording valid on the day of the return.
+
+              Time
+              - The data starts in 1998 and ends in 2003 at the latest. "Latest" or "current" means the most recent year in the data, not today.
+              - If no period is given, use all available data and say so.
+
+              Limits
+              - Customers are pseudonyms (customer_token). If someone asks for names, emails or who a customer is, say that identity is restricted and offer the pseudonymous figures.
+              - Some states may be hidden from the reader. If a state returns nothing, say that it may be outside their access.
+              - If a question is about something other than store returns, such as staff, stock, web sales or forecasts, say that this agent does not cover it.
+              - If "worst" or "best" is unclear, ask whether they mean return value, net loss or number of returns.
+          example_question_sqls:
+          - id: 62a70f42ba19361b5920f19ab7541851
+            question: What were return value and net loss by state in 2000?
+            sql: |-
+              SELECT store_state, MEASURE(return_value) AS return_value, MEASURE(net_loss) AS net_loss
+              FROM ${var.catalog}.${resources.schemas.gold.name}.mv_returns
+              WHERE return_year = 2000
+              GROUP BY store_state
+              ORDER BY return_value DESC
+          - id: 7fcd1cf1c8611369dc07167a6611ad10
+            question: What are the top five return reasons for Shoes?
+            sql: |-
+              SELECT reason_description, MEASURE(return_count) AS return_count
+              FROM ${var.catalog}.${resources.schemas.gold.name}.mv_returns
+              WHERE item_category = 'Shoes' AND reason_description <> 'No reason given'
+              GROUP BY reason_description
+              ORDER BY return_count DESC
+              LIMIT 5
+          - id: 5d55a3e6c53bb82dfd7ca0bdeff5de5e
+            question: How are refunds split between cash, card and store credit?
+            sql: |-
+              SELECT MEASURE(cash_refund_share) AS cash, MEASURE(charge_reversal_share) AS card_reversal, MEASURE(store_credit_share) AS store_credit
+              FROM ${var.catalog}.${resources.schemas.gold.name}.mv_refund_mix
+          - id: 782948c270bdaf0bc388b9edf82950e6
+            question: Which customers return most often?
+            sql: |-
+              SELECT customer_token, max(return_trips_all_states) AS return_trips, sum(return_value) AS return_value
+              FROM ${var.catalog}.${resources.schemas.gold.name}.fct_returner_risk
+              WHERE is_high_frequency_returner
+              GROUP BY customer_token
+              ORDER BY return_trips DESC, return_value DESC
+              LIMIT 20
+        benchmarks:
+          questions:
+          - id: f53be8d82dd5da95372b2f7a224f895e
+            question: What is the total return value?
+            answer:
+            - format: GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL
+              content: |-
+                SELECT MEASURE(return_value) AS return_value FROM ${var.catalog}.${resources.schemas.gold.name}.mv_returns
+          - id: eea9aaeff7d4ecaa8663b9fa180118e8
+            question: What is the value of returns that have no matching sale?
+            answer:
+            - format: GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL
+              content: |-
+                SELECT MEASURE(return_value) AS orphan_return_value FROM ${var.catalog}.${resources.schemas.gold.name}.mv_returns WHERE is_orphan_return
+          - id: e2a82741f8e295cf38a188720c272e63
+            question: What share of refunds was paid in cash?
+            answer:
+            - format: GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL
+              content: |-
+                SELECT MEASURE(cash_refund_share) AS cash_refund_share FROM ${var.catalog}.${resources.schemas.gold.name}.mv_refund_mix
+          - id: ba3e97f583bb4b4930f1f70b21ea17d0
+            question: How many high-frequency returners are there?
+            answer:
+            - format: GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL
+              content: |-
+                SELECT MEASURE(high_frequency_returners) AS high_frequency_returners FROM ${var.catalog}.${resources.schemas.gold.name}.mv_returns
+          - id: 7b03b9f3002b4aa8e0f15897cd003939
+            question: Which store state has the highest return value?
+            answer:
+            - format: GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL
+              content: |-
+                SELECT store_state, MEASURE(return_value) AS return_value FROM ${var.catalog}.${resources.schemas.gold.name}.mv_returns GROUP BY store_state ORDER BY return_value DESC LIMIT 1
+          - id: 0091bfb29652e9f978c816e43cfdf6df
+            question: What was the net loss rate in 1999?
+            answer:
+            - format: GENIE_AGENT_BENCHMARK_ANSWER_FORMAT_SQL
+              content: |-
+                SELECT MEASURE(net_loss_rate) AS net_loss_rate FROM ${var.catalog}.${resources.schemas.gold.name}.mv_returns WHERE return_year = 1999
